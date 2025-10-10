@@ -1,13 +1,17 @@
 # Create an SNS topic for notifications
 resource "aws_sns_topic" "notification_topic" {
-  name = "StepFunctionNotifications"
+  name = "StepFunctionNotifications-${local.unique_postfix}"
+  
+  tags = {
+    Name = "step-function-notifications-${local.unique_postfix}"
+  }
 }
 
 # Subscribe the email to the SNS topic
 resource "aws_sns_topic_subscription" "email_subscription" {
   topic_arn = aws_sns_topic.notification_topic.arn
   protocol  = "email"
-  endpoint  = "dataengineer3434@gmail.com"
+  endpoint  = var.notification_email
 }
 
 locals {
@@ -17,8 +21,12 @@ locals {
 
 # Create the Step Function
 resource "aws_sfn_state_machine" "step_function" {
-  name     = "RedshiftETLStateMachine"
+  name     = "RedshiftETLStateMachine-${local.unique_postfix}"
   role_arn = aws_iam_role.step_function_role.arn
+  
+  tags = {
+    Name = "redshift-etl-state-machine-${local.unique_postfix}"
+  }
 
   definition = jsonencode({
     StartAt = "ReadFilterJob",
@@ -110,48 +118,12 @@ resource "aws_sfn_state_machine" "step_function" {
           "Id.$" = "$.sqlStatus.Id"
         }
         ResultPath = "$.queryResult"
-        Next = "CountTypeChoice"
+        Next = "NotifySuccessRaw"
         Catch = [{
           ErrorEquals = ["States.TaskFailed"],
           Next        = "NotifyFailure",
           ResultPath  = "$.cause"
         }]
-      },
-      CountTypeChoice = {
-        Type = "Choice",
-        Choices = [
-          {
-            Variable   = "$.queryResult.Records[0][0].longValue",
-            IsPresent  = true,
-            Next       = "NotifySuccessLong"
-          },
-          {
-            Variable   = "$.queryResult.Records[0][0].stringValue",
-            IsPresent  = true,
-            Next       = "NotifySuccessString"
-          }
-        ],
-        Default = "NotifySuccessRaw"
-      },
-      NotifySuccessLong = {
-        Type     = "Task",
-        Resource = "arn:aws:states:::sns:publish",
-        Parameters = {
-          TopicArn = aws_sns_topic.notification_topic.arn
-          "Message.$" = "States.Format('ETL completed. Sales row count: {}', $.queryResult.Records[0][0].longValue)"
-          Subject  = "Success: Redshift ETL Step Function"
-        }
-        End = true
-      },
-      NotifySuccessString = {
-        Type     = "Task",
-        Resource = "arn:aws:states:::sns:publish",
-        Parameters = {
-          TopicArn = aws_sns_topic.notification_topic.arn
-          "Message.$" = "States.Format('ETL completed. Sales row count: {}', $.queryResult.Records[0][0].stringValue)"
-          Subject  = "Success: Redshift ETL Step Function"
-        }
-        End = true
       },
       NotifySuccessRaw = {
         Type     = "Task",
@@ -189,7 +161,7 @@ resource "aws_sfn_state_machine" "step_function" {
 
 # IAM Role for Step Function
 resource "aws_iam_role" "step_function_role" {
-  name = "StepFunctionExecutionRole"
+  name = "StepFunctionExecutionRole-${local.unique_postfix}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -203,26 +175,26 @@ resource "aws_iam_role" "step_function_role" {
 
 # Attach policies to allow Step Function to trigger Glue and SNS
 resource "aws_iam_policy_attachment" "step_function_glue_access" {
-  name       = "StepFunctionGlueAccess"
-  policy_arn = "arn:aws:iam::aws:policy/AWSGlueConsoleFullAccess"  # Fixed incorrect policy
+  name       = "StepFunctionGlueAccess-${local.unique_postfix}"
+  policy_arn = "arn:aws:iam::aws:policy/AWSGlueConsoleFullAccess"
   roles      = [aws_iam_role.step_function_role.name]
 }
 
 resource "aws_iam_policy_attachment" "step_function_sns_access" {
-  name       = "StepFunctionSNSAccess"
+  name       = "StepFunctionSNSAccess-${local.unique_postfix}"
   policy_arn = "arn:aws:iam::aws:policy/AmazonSNSFullAccess"
   roles      = [aws_iam_role.step_function_role.name]
 }
 
 # Allow Step Functions to call Redshift Data API and read Secrets
 resource "aws_iam_policy_attachment" "step_function_redshift_data_access" {
-  name       = "StepFunctionRedshiftDataAccess"
+  name       = "StepFunctionRedshiftDataAccess-${local.unique_postfix}"
   policy_arn = "arn:aws:iam::aws:policy/AmazonRedshiftDataFullAccess"
   roles      = [aws_iam_role.step_function_role.name]
 }
 
 resource "aws_iam_policy_attachment" "step_function_secrets_access" {
-  name       = "StepFunctionSecretsAccess"
+  name       = "StepFunctionSecretsAccess-${local.unique_postfix}"
   policy_arn = "arn:aws:iam::aws:policy/SecretsManagerReadWrite"
   roles      = [aws_iam_role.step_function_role.name]
 }

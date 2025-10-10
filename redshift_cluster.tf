@@ -5,20 +5,25 @@ resource "random_id" "secrets_suffix" {
 
 # Store Redshift Credentials
 resource "aws_secretsmanager_secret" "redshift_secret" {
-  name = "redshift-credential-${random_id.secrets_suffix.hex}"
+  name                    = "redshift-credential-${local.unique_postfix}-${random_id.secrets_suffix.hex}"
+  force_overwrite_replica_secret = true
+  
+  tags = {
+    Name = "redshift-secret-${local.unique_postfix}"
+  }
 }
 
 resource "aws_secretsmanager_secret_version" "redshift_secret_version" {
   secret_id     = aws_secretsmanager_secret.redshift_secret.id
   secret_string = jsonencode({
-    username = "adminuser"
-    password = "YourStrongPassword123!"  # Hardcoded password
+    username = var.master_username
+    password = var.master_password
   })
 }
 
 # IAM Role for Redshift to Access S3
 resource "aws_iam_role" "redshift_role" {
-  name = "RedshiftS3AccessRole"
+  name = "RedshiftS3AccessRole-${local.unique_postfix}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -38,17 +43,21 @@ resource "aws_iam_role_policy_attachment" "redshift_s3_access" {
 
 # Redshift Subnet Group
 resource "aws_redshift_subnet_group" "redshift_subnet_group" {
-  name       = "redshift-subnet-group"
+  name       = "redshift-subnet-group-${local.unique_postfix}"
   description = "Subnet group for Redshift"
   subnet_ids = [aws_subnet.redshift_subnet.id]
+  
+  tags = {
+    Name = "redshift-subnet-group-${local.unique_postfix}"
+  }
 }
 
 # Redshift Cluster
 resource "aws_redshift_cluster" "redshift_cluster" {
-  cluster_identifier      = "my-redshift-cluster"
-  database_name           = "mydatabase"
-  master_username         = "adminuser"
-  master_password         = "YourStrongPassword123!"
+  cluster_identifier      = "my-redshift-cluster-${local.unique_postfix}"
+  database_name           = var.database_name
+  master_username         = var.master_username
+  master_password         = var.master_password
   node_type               = "ra3.xlplus"
   number_of_nodes         = 2
   publicly_accessible     = true

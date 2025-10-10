@@ -14,7 +14,7 @@ data "aws_secretsmanager_secret_version" "redshift_secret_version" {
 
 # --- Glue IAM Role ---
 resource "aws_iam_role" "glue_role" {
-  name = "AWSGlueServiceRole"
+  name = "AWSGlueServiceRole-${local.unique_postfix}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -49,7 +49,7 @@ resource "aws_iam_role_policy_attachment" "glue_secrets_access" {
 
 # --- AWS Glue Job ---
 resource "aws_glue_job" "redshift_glue_job" {
-  name     = "redshift-glue-job"
+  name     = "redshift-glue-job-${local.unique_postfix}"
   role_arn = aws_iam_role.glue_role.arn
 
   command {

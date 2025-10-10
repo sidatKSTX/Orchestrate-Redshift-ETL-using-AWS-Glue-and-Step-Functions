@@ -1,0 +1,8 @@
+# Example terraform.tfvars file
+# Copy this to terraform.tfvars and customize for your deployment
+
+region             = "us-east-1"  # Change to your preferred AWS region
+notification_email = "your-email@example.com"  # Change to your email address
+database_name      = "mydatabase"  # Change to your preferred database name
+master_username    = "adminuser"   # Change to your preferred username
+master_password    = "YourStrongPassword123!"  # Change to a secure password

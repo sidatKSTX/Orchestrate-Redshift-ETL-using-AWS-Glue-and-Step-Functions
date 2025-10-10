@@ -1,6 +1,11 @@
 # Generate a unique bucket name
 resource "aws_s3_bucket" "my_bucket" {
-  bucket = "projectpro-redshift-etl"  # Change this or make it dynamic
+  bucket        = "redshift-etl-${local.unique_postfix}"
+  force_destroy = true
+  
+  tags = {
+    Name = "redshift-etl-bucket-${local.unique_postfix}"
+  }
 }
 
 # Create Python and Data folders in the S3 bucket

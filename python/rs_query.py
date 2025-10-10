@@ -5,6 +5,7 @@ from awsglue.utils import getResolvedOptions
 
 # Get Glue Job arguments
 args = getResolvedOptions(sys.argv, ['db', 'user', 'password', 'host', 'port', 'bucket', 'prefix', 'iam_role_arn'])
+table_name = 'public.sales'
 database = args['db']
 user = args['user']
 password = args['password']
